@@ -9,6 +9,7 @@ import { unpackFile } from '@/lib/file'
 import type { Done } from '@/lib/protocol'
 import type { In, Out, View as Rx } from '@/lib/scan.worker'
 import { MAX_ASK, messageBytes, modulate, tagOf, TUNE } from '@/lib/sound'
+import { popConfetti } from '@/lib/confetti'
 import { decide, LADDER, tuner, type Tuner } from '@/lib/auto'
 import { cn, fmtDuration } from '@/lib/utils'
 
@@ -145,9 +146,15 @@ export function Receive() {
       if (done) {
         flush()
         setDone(done)
+        if (done.ok) {
+          chime.play().catch(() => {}) // no sound file, or the browser won't play yet: the confetti still shows
+          popConfetti()
+        }
       } else if (!redraw) redraw = window.setTimeout(flush, REDRAW_MS)
     }
     let live = true
+    const chime = new Audio('./done.mp3') // loaded now, so it plays the instant the transfer completes
+    chime.preload = 'auto'
     const worker = new Worker(new URL('../lib/scan.worker.ts', import.meta.url), { type: 'module' })
     const native = new Promise<boolean>((res) => {
       worker.onmessage = ({ data }: MessageEvent<Out>) => ('native' in data ? res(data.native) : live && onResult(data))
@@ -290,7 +297,7 @@ export function Receive() {
           <Result done={done} onReset={reset} />
         ) : (
           <>
-            <div className="relative aspect-video overflow-hidden rounded-3xl bg-[#04140d]">
+            <div className="relative aspect-[3/4] max-h-[62dvh] overflow-hidden rounded-3xl bg-[#04140d] sm:aspect-video sm:max-h-none">
               <video ref={video} muted playsInline className="size-full object-cover" />
               {!error && <Corners />}
               {error && (
@@ -300,7 +307,7 @@ export function Receive() {
                 </div>
               )}
             </div>
-            <div className="rounded-3xl bg-muted p-5">
+            <div className="rounded-3xl bg-muted p-4 sm:p-5">
               <p className="text-xl leading-tight font-extrabold">
                 {rx ? `Received ${pct}%` : 'Waiting for a QR code'}
               </p>
@@ -458,7 +465,7 @@ function Result({ done, onReset }: { done: Done; onReset: () => void }) {
 function Corners() {
   const c = 'absolute size-10 border-brand'
   return (
-    <div className="pointer-events-none absolute inset-[12%_22%]">
+    <div className="pointer-events-none absolute inset-[18%_10%] sm:inset-[12%_22%]">
       <div className={cn(c, 'top-0 left-0 rounded-tl-xl border-t-4 border-l-4')} />
       <div className={cn(c, 'top-0 right-0 rounded-tr-xl border-t-4 border-r-4')} />
       <div className={cn(c, 'bottom-0 left-0 rounded-bl-xl border-b-4 border-l-4')} />
